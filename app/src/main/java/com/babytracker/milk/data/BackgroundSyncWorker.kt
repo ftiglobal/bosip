@@ -14,6 +14,7 @@ class BackgroundSyncWorker(
         if (!settings.configured) return Result.success()
         return try {
             SheetSync(AppDatabase.get(applicationContext), settings).sync(LocalDate.now())
+            ReminderScheduler.syncAllFromDb(applicationContext)
             Result.success()
         } catch (_: Exception) {
             Result.retry()

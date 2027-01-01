@@ -47,11 +47,21 @@ interface Strings {
     val logSleep: String; val editSleep: String; val start: String; val end: String; val stillAsleep: String
     // solid food
     val solid: String; val addSolid: String; val noSolid: String; val editSolid: String
+    val startEating: String; fun eatingUntil(t: String, left: String): String; fun eatingEndedAt(t: String): String; val clearTimer: String
     fun solidBase(b: SolidBase): String; fun solidBaseMl(b: SolidBase): String; fun solidFat(f: SolidFat): String
     val veg: String; val meat: String; val vegGrams: String; val meatGrams: String; val fatPick: String
     fun whichItem(i: SolidItem): String; fun itemExample(i: SolidItem): String; fun meals(n: Int): String
     val solidPerDay: String; val solidByMonth: String; fun solidSummary(avg: Int, days: Int): String
     val previousMealDay: String; val nextMealDay: String
+    // reminders & notifications
+    val reminders: String; val solidEatDuration: String; val awakeDuration: String; val minutes: String
+    val remindersNote: String; val notificationsOff: String; val enableNotifications: String
+    val notifMilkSoonTitle: String; fun notifMilkSoonBody(t: String): String
+    val notifMilkExpiredTitle: String; fun notifMilkExpiredBody(t: String): String
+    val notifSolidSoonTitle: String; fun notifSolidSoonBody(t: String): String
+    val notifSolidExpiredTitle: String; fun notifSolidExpiredBody(t: String): String
+    fun notifAwakeSoonTitle(d: String): String; fun notifAwakeSoonBody(d: String, t: String): String
+    fun notifAwakeDueTitle(d: String): String; fun notifAwakeDueBody(t: String): String
     // progress
     val progress: String; fun days(n: Int): String; val oneMonth: String; val threeMonths: String; val oneYear: String; val twoYears: String; val milkPerDay: String; val noFeedings: String
     fun milkSummary(avg: Int, days: Int, best: Int?, bestDate: String?): String
@@ -142,6 +152,10 @@ object En : Strings {
     override val start = "Fell asleep"; override val end = "Woke up"; override val stillAsleep = "Still asleep"
     override val solid = "Solid food"; override val addSolid = "+ Add"; override val noSolid = "No solid food logged yet."
     override val editSolid = "Edit solid food"
+    override val startEating = "Start"
+    override fun eatingUntil(t: String, left: String) = "Eating until $t ($left left)"
+    override fun eatingEndedAt(t: String) = "Eating time ended at $t."
+    override val clearTimer = "Stop timer"
     override fun solidBase(b: SolidBase) = when (b) { SolidBase.CHAO -> "Porridge"; SolidBase.BOT -> "Cereal" }
     override fun solidBaseMl(b: SolidBase) = "${solidBase(b)} (ml)"
     override fun solidFat(f: SolidFat) = when (f) { SolidFat.OIL -> "Oil"; SolidFat.LARD -> "Fat" }
@@ -158,6 +172,23 @@ object En : Strings {
     override fun solidSummary(avg: Int, days: Int) = if (days == 0) "No solid food in this period."
         else "Average $avg ml/day over $days day" + (if (days == 1) "" else "s") + " with solid food. Tap a day for details."
     override val previousMealDay = "Previous day with a meal"; override val nextMealDay = "Next day with a meal"
+    override val reminders = "Reminders"; override val solidEatDuration = "Solid food eating time"; override val awakeDuration = "Awake reminder"
+    override val minutes = "Minutes"
+    override val remindersNote = "Sends a notification 5 minutes before and when time is up. Milk expiration follows the 2h / 1h rule."
+    override val notificationsOff = "Notifications are turned off for BoSip."
+    override val enableNotifications = "Enable notifications"
+    override val notifMilkSoonTitle = "Milk expires in 5 min"
+    override fun notifMilkSoonBody(t: String) = "Prepared bottle expires at $t."
+    override val notifMilkExpiredTitle = "Milk expired"
+    override fun notifMilkExpiredBody(t: String) = "Prepared bottle expired at $t."
+    override val notifSolidSoonTitle = "Solid food ends in 5 min"
+    override fun notifSolidSoonBody(t: String) = "Eating time ends at $t."
+    override val notifSolidExpiredTitle = "Solid food time is up"
+    override fun notifSolidExpiredBody(t: String) = "Eating time ended at $t."
+    override fun notifAwakeSoonTitle(d: String) = "Awake $d in 5 min"
+    override fun notifAwakeSoonBody(d: String, t: String) = "Baby reaches $d awake at $t."
+    override fun notifAwakeDueTitle(d: String) = "Baby awake for $d"
+    override fun notifAwakeDueBody(t: String) = "Time to check if baby is ready for sleep ($t)."
     override val progress = "Progress"; override fun days(n: Int) = "$n days"
     override val oneMonth = "1 month"; override val threeMonths = "3 months"; override val oneYear = "1 year"; override val twoYears = "2 years"
     override val milkPerDay = "Milk per day (ml)"; override val noFeedings = "No feedings logged in this period yet."
@@ -257,6 +288,10 @@ object Vi : Strings {
     override val start = "Bắt đầu ngủ"; override val end = "Thức dậy"; override val stillAsleep = "Vẫn đang ngủ"
     override val solid = "Ăn dặm"; override val addSolid = "+ Thêm"; override val noSolid = "Chưa ghi bữa ăn dặm nào."
     override val editSolid = "Sửa bữa ăn dặm"
+    override val startEating = "Bắt đầu"
+    override fun eatingUntil(t: String, left: String) = "Ăn đến $t (còn $left)"
+    override fun eatingEndedAt(t: String) = "Hết giờ ăn lúc $t."
+    override val clearTimer = "Tắt hẹn giờ"
     override fun solidBase(b: SolidBase) = when (b) { SolidBase.CHAO -> "Cháo"; SolidBase.BOT -> "Bột" }
     override fun solidBaseMl(b: SolidBase) = when (b) { SolidBase.CHAO -> "Lượng cháo (ml)"; SolidBase.BOT -> "Lượng bột (ml)" }
     override fun solidFat(f: SolidFat) = when (f) { SolidFat.OIL -> "Dầu"; SolidFat.LARD -> "Mỡ" }
@@ -273,6 +308,23 @@ object Vi : Strings {
     override fun solidSummary(avg: Int, days: Int) = if (days == 0) "Chưa có bữa ăn dặm nào trong khoảng này."
         else "Trung bình $avg ml/ngày trong $days ngày có ăn dặm. Bấm vào một ngày để xem chi tiết."
     override val previousMealDay = "Ngày ăn dặm trước"; override val nextMealDay = "Ngày ăn dặm sau"
+    override val reminders = "Nhắc nhở"; override val solidEatDuration = "Thời gian ăn dặm"; override val awakeDuration = "Nhắc thời gian thức"
+    override val minutes = "Phút"
+    override val remindersNote = "Gửi thông báo trước 5 phút và đúng lúc hết giờ. Sữa pha theo quy tắc 2 tiếng / 1 tiếng."
+    override val notificationsOff = "Thông báo đang tắt cho BoSip."
+    override val enableNotifications = "Bật thông báo"
+    override val notifMilkSoonTitle = "Sữa sắp hết hạn (còn 5 phút)"
+    override fun notifMilkSoonBody(t: String) = "Bình sữa pha sẽ hết hạn lúc $t."
+    override val notifMilkExpiredTitle = "Sữa đã hết hạn"
+    override fun notifMilkExpiredBody(t: String) = "Bình sữa pha đã hết hạn lúc $t. Đổ bỏ."
+    override val notifSolidSoonTitle = "Ăn dặm sắp hết giờ (còn 5 phút)"
+    override fun notifSolidSoonBody(t: String) = "Giờ ăn dặm kết thúc lúc $t."
+    override val notifSolidExpiredTitle = "Hết giờ ăn dặm"
+    override fun notifSolidExpiredBody(t: String) = "Giờ ăn dặm đã kết thúc lúc $t."
+    override fun notifAwakeSoonTitle(d: String) = "Sắp thức đủ $d (còn 5 phút)"
+    override fun notifAwakeSoonBody(d: String, t: String) = "Bé sẽ thức đủ $d lúc $t."
+    override fun notifAwakeDueTitle(d: String) = "Bé đã thức $d"
+    override fun notifAwakeDueBody(t: String) = "Kiểm tra xem bé đã buồn ngủ chưa ($t)."
     override val progress = "Biểu đồ"; override fun days(n: Int) = "$n ngày"
     override val oneMonth = "1 tháng"; override val threeMonths = "3 tháng"; override val oneYear = "1 năm"; override val twoYears = "2 năm"
     override val milkPerDay = "Sữa mỗi ngày (ml)"; override val noFeedings = "Chưa có cữ ăn nào trong khoảng này."

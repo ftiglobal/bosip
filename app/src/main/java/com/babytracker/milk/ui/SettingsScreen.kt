@@ -1,5 +1,11 @@
 package com.babytracker.milk.ui
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,8 +22,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -44,17 +52,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.babytracker.milk.R
 import com.babytracker.milk.data.AppIcon
 import com.babytracker.milk.data.AppIconSwitcher
 import com.babytracker.milk.data.IconStyle
 import com.babytracker.milk.data.KeepParser
+import com.babytracker.milk.data.ReminderPlan
+import com.babytracker.milk.data.ReminderScheduler
 import com.babytracker.milk.data.UpdateChecker
 import com.babytracker.milk.data.UpdateInfo
 import java.time.Instant
@@ -73,6 +86,7 @@ fun SettingsScreen(vm: TrackerViewModel, modifier: Modifier = Modifier, bottomIn
     ) {
         TitleBanner(t.settings, t.settingsTagline, R.drawable.settings_mascot, 126.dp)
         LanguageCard(vm)
+        RemindersCard(vm)
         ThemeCard(vm)
         AppIconCard()
         SheetCard(vm)
@@ -92,6 +106,100 @@ private fun LanguageCard(vm: TrackerViewModel) {
                 Lang.entries.forEach { l ->
                     FilterChip(selected = lang == l, onClick = { vm.setLang(l) }, label = { Text(l.label) })
                 }
+            }
+        }
+    }
+}
+
+private val solidEatPresets = listOf(15, 20, 30, 45, 60)
+private val awakePresets = listOf(60, 90, 120, 150, 180)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RemindersCard(vm: TrackerViewModel) {
+    val t = LocalStrings.current
+    val context = LocalContext.current
+    val solidMin by vm.solidEatMinutes.collectAsStateWithLifecycle()
+    val awakeMin by vm.awakeAlertMinutes.collectAsStateWithLifecycle()
+    var solidText by remember(solidMin) { mutableStateOf(solidMin.toString()) }
+    var awakeText by remember(awakeMin) { mutableStateOf(awakeMin.toString()) }
+    var notifEnabled by remember { mutableStateOf(ReminderScheduler.hasNotificationPermission(context)) }
+    fun openNotifSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        runCatching { context.startActivity(intent) }
+    }
+    val requestNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifEnabled = granted && ReminderScheduler.hasNotificationPermission(context)
+        if (!granted) openNotifSettings()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notifEnabled = ReminderScheduler.hasNotificationPermission(context)
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(t.reminders, style = MaterialTheme.typography.titleMedium)
+
+            Text(t.solidEatDuration, style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                solidEatPresets.forEach { m ->
+                    FilterChip(selected = solidMin == m, onClick = {
+                        solidText = m.toString()
+                        vm.setSolidEatMinutes(m)
+                    }, label = { Text(durationText(m)) })
+                }
+            }
+            OutlinedTextField(
+                value = solidText,
+                onValueChange = { v ->
+                    val digits = v.filter { it.isDigit() }.take(3)
+                    solidText = digits
+                    digits.toIntOrNull()?.takeIf { it in ReminderPlan.MIN_SOLID_EAT_MINUTES..ReminderPlan.MAX_SOLID_EAT_MINUTES }
+                        ?.let { vm.setSolidEatMinutes(it) }
+                },
+                label = { Text(t.minutes) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(140.dp),
+            )
+
+            Text(t.awakeDuration, style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                awakePresets.forEach { m ->
+                    FilterChip(selected = awakeMin == m, onClick = {
+                        awakeText = m.toString()
+                        vm.setAwakeAlertMinutes(m)
+                    }, label = { Text(durationText(m)) })
+                }
+            }
+            OutlinedTextField(
+                value = awakeText,
+                onValueChange = { v ->
+                    val digits = v.filter { it.isDigit() }.take(3)
+                    awakeText = digits
+                    digits.toIntOrNull()?.takeIf { it in ReminderPlan.MIN_AWAKE_MINUTES..ReminderPlan.MAX_AWAKE_MINUTES }
+                        ?.let { vm.setAwakeAlertMinutes(it) }
+                },
+                label = { Text(t.minutes) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(140.dp),
+            )
+
+            Text(t.remindersNote, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            if (!notifEnabled) {
+                Text(t.notificationsOff, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        requestNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        openNotifSettings()
+                    }
+                }) { Text(t.enableNotifications) }
             }
         }
     }
