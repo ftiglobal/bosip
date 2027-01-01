@@ -52,6 +52,7 @@ object SheetMapper {
     const val BOTH = "bỉm tè + ị"
     const val SLEEP = "ngủ"
     const val PREP = "pha sữa"
+    const val SOLID_START = "bắt đầu ăn dặm"
 
     fun breastType(side: BreastSide?) = when (side) {
         BreastSide.LEFT -> "$BREAST trái"
@@ -98,11 +99,17 @@ object SheetMapper {
             p.touchedAt?.let { dateTime(it, zone).format(hhmm) } ?: "")
     }
 
+    fun row(s: SolidStart, zone: ZoneId): SheetRow {
+        val dt = dateTime(s.timestamp, zone)
+        return SheetRow(s.uid, dt.toLocalDate().toString(), dt.format(hhmm), SOLID_START, 0, s.updatedAt)
+    }
+
     sealed interface Parsed
     data class AsFeeding(val f: Feeding) : Parsed
     data class AsDiaper(val d: Diaper) : Parsed
     data class AsSleep(val s: Sleep) : Parsed
     data class AsPrep(val p: MilkPrep) : Parsed
+    data class AsSolidStart(val s: SolidStart) : Parsed
 
     /** Reads a sheet row (possibly typed by hand). Returns null if it can't be understood. */
     fun parse(r: SheetRow, zone: ZoneId): Parsed? {
@@ -110,6 +117,9 @@ object SheetMapper {
         val time = parseTime(r.time) ?: LocalTime.NOON
         val ts = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
         val s = KeepParser.simplify(r.type)
+        if (Regex("""\bbat\s*dau\s*an\s*dam\b|\bsolid\s*start\b""").containsMatchIn(s)) {
+            return AsSolidStart(SolidStart(timestamp = ts, uid = r.uid, updatedAt = r.updated, dirty = false))
+        }
         if (Regex("""\bpha\b""").containsMatchIn(s)) {
             val touched = parseTime(r.end)?.let {
                 val d = if (it < time) date.plusDays(1) else date
@@ -243,7 +253,7 @@ class SheetSync(private val db: AppDatabase, private val settings: SyncSettings)
 
     suspend fun sync(date: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Int = withContext(Dispatchers.IO) {
         if (!settings.configured) throw SyncException("Google Sheet is not set up")
-        val fDao = db.feedingDao(); val dDao = db.diaperDao(); val sDao = db.sleepDao(); val pDao = db.prepDao(); val mDao = db.solidDao()
+        val fDao = db.feedingDao(); val dDao = db.diaperDao(); val sDao = db.sleepDao(); val pDao = db.prepDao(); val mDao = db.solidDao(); val ssDao = db.solidStartDao()
         fun dateOf(ts: Long) = ts.toLocalDate(zone)
         fun inDate(ts: Long) = dateOf(ts) == date
         fun inDayContext(ts: Long) = dateOf(ts) == date || dateOf(ts) == date.minusDays(1)
@@ -251,6 +261,7 @@ class SheetSync(private val db: AppDatabase, private val settings: SyncSettings)
         val dirtyD = dDao.dirty().filter { inDate(it.timestamp) }
         val dirtyS = sDao.dirty().filter { inDayContext(it.start) }
         val dirtyP = pDao.dirty().filter { inDayContext(it.timestamp) }
+        val dirtySS = ssDao.dirty().filter { inDate(it.timestamp) }
         // Meals of every day are sent, not just this one: they may have waited for the script to be updated.
         val dirtyM = if (settings.api >= SolidFood.API) mDao.dirty() else emptyList()
         val upserts = JSONArray(); val deletes = JSONArray()
@@ -262,6 +273,7 @@ class SheetSync(private val db: AppDatabase, private val settings: SyncSettings)
         dirtyD.forEach { send(it.uid, it.updatedAt, it.deleted) { SheetMapper.row(it, zone) } }
         dirtyS.forEach { send(it.uid, it.updatedAt, it.deleted) { SheetMapper.row(it, zone) } }
         dirtyP.forEach { send(it.uid, it.updatedAt, it.deleted) { SheetMapper.row(it, zone) } }
+        dirtySS.forEach { send(it.uid, it.updatedAt, it.deleted) { SheetMapper.row(it, zone) } }
         dirtyM.forEach {
             if (it.deleted) deletes.put(JSONObject().put("uid", it.uid).put("updated", it.updatedAt)) else upserts.put(SolidFood.toJson(it, zone))
         }
@@ -284,12 +296,15 @@ class SheetSync(private val db: AppDatabase, private val settings: SyncSettings)
         db.withTransaction {
             val sentF = dirtyF.associateBy { it.uid }; val sentD = dirtyD.associateBy { it.uid }
             val sentS = dirtyS.associateBy { it.uid }; val sentP = dirtyP.associateBy { it.uid }
+            val sentSS = dirtySS.associateBy { it.uid }
             val localF = fDao.all().associateBy { it.uid }; val localD = dDao.all().associateBy { it.uid }
             val localS = sDao.all().associateBy { it.uid }; val localP = pDao.all().associateBy { it.uid }
+            val localSS = ssDao.all().associateBy { it.uid }
             fun keepF(x: Feeding?) = x != null && x.dirty && sentF[x.uid]?.updatedAt != x.updatedAt
             fun keepD(x: Diaper?) = x != null && x.dirty && sentD[x.uid]?.updatedAt != x.updatedAt
             fun keepS(x: Sleep?) = x != null && x.dirty && sentS[x.uid]?.updatedAt != x.updatedAt
             fun keepP(x: MilkPrep?) = x != null && x.dirty && sentP[x.uid]?.updatedAt != x.updatedAt
+            fun keepSS(x: SolidStart?) = x != null && x.dirty && sentSS[x.uid]?.updatedAt != x.updatedAt
             val serverUids = HashSet<String>()
             for (r in rows) {
                 serverUids += r.uid
@@ -310,6 +325,10 @@ class SheetSync(private val db: AppDatabase, private val settings: SyncSettings)
                         val local = localP[r.uid]
                         if (!keepP(local)) pDao.upsert(parsed.p.copy(id = local?.id ?: 0))
                     }
+                    is SheetMapper.AsSolidStart -> {
+                        val local = localSS[r.uid]
+                        if (!keepSS(local)) ssDao.upsert(parsed.s.copy(id = local?.id ?: 0))
+                    }
                     null -> Unit
                 }
             }
@@ -321,6 +340,8 @@ class SheetSync(private val db: AppDatabase, private val settings: SyncSettings)
                 .forEach { sDao.hardDelete(it.id) }
             localP.values.filter { inDayContext(it.timestamp) && it.uid !in serverUids && !keepP(it) && (it.uid in sentP || !it.dirty) }
                 .forEach { pDao.hardDelete(it.id) }
+            localSS.values.filter { inDate(it.timestamp) && it.uid !in serverUids && !keepSS(it) && (it.uid in sentSS || !it.dirty) }
+                .forEach { ssDao.hardDelete(it.id) }
             if (json.has("solids")) mirrorSolids(mDao, SolidFood.list(json.optJSONArray("solids"), zone), dirtyM.associateBy { it.uid }, ::inDate)
         }
         json.optJSONObject("tips")?.let { settings.solidTips = it.toString() }

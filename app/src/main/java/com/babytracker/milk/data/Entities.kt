@@ -106,3 +106,14 @@ data class SolidMeal(
     val dirty: Boolean = true,
     val deleted: Boolean = false,
 )
+
+/** When the baby started eating solid food ("bắt đầu ăn dặm"), synced across devices. */
+@Entity(tableName = "solid_starts", indices = [Index(value = ["uid"], unique = true)])
+data class SolidStart(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val timestamp: Long,
+    val uid: String = newUid(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val dirty: Boolean = true,
+    val deleted: Boolean = false,
+)

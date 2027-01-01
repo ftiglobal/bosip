@@ -143,3 +143,27 @@ interface SolidDao {
     @Query("DELETE FROM solids WHERE id = :id")
     suspend fun hardDelete(id: Long)
 }
+
+@Dao
+interface SolidStartDao {
+    @Query("SELECT * FROM solid_starts WHERE deleted = 0 ORDER BY timestamp DESC LIMIT 1")
+    fun latest(): Flow<SolidStart?>
+
+    @Query("SELECT * FROM solid_starts WHERE deleted = 0 ORDER BY timestamp DESC LIMIT 1")
+    suspend fun latestOnce(): SolidStart?
+
+    @Query("SELECT * FROM solid_starts")
+    suspend fun all(): List<SolidStart>
+
+    @Query("SELECT * FROM solid_starts WHERE dirty = 1")
+    suspend fun dirty(): List<SolidStart>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(start: SolidStart)
+
+    @Update
+    suspend fun update(start: SolidStart)
+
+    @Query("DELETE FROM solid_starts WHERE id = :id")
+    suspend fun hardDelete(id: Long)
+}

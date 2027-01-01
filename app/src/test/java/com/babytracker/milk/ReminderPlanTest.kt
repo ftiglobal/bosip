@@ -3,8 +3,10 @@ package com.babytracker.milk
 import com.babytracker.milk.data.MilkPrep
 import com.babytracker.milk.data.ReminderKind
 import com.babytracker.milk.data.ReminderPlan
+import com.babytracker.milk.data.SheetMapper
 import com.babytracker.milk.data.Sleep
 import com.babytracker.milk.data.SolidBase
+import com.babytracker.milk.data.SolidStart
 import com.babytracker.milk.ui.Vi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -99,5 +101,18 @@ class ReminderPlanTest {
     @Test fun vietnameseSolidBaseLabelsStayChaoAndBot() {
         assertEquals("Cháo", Vi.solidBase(SolidBase.CHAO))
         assertEquals("Bột", Vi.solidBase(SolidBase.BOT))
+    }
+
+    @Test fun solidStartRoundTripsThroughSheetMapper() {
+        val start = SolidStart(timestamp = at(11, 35), uid = "ss-1", updatedAt = 12345L)
+        val row = SheetMapper.row(start, zone)
+        assertEquals("2026-12-12", row.date)
+        assertEquals("11:35", row.time)
+        assertEquals(SheetMapper.SOLID_START, row.type)
+        assertEquals(0, row.ml)
+        val parsed = SheetMapper.parse(row, zone) as SheetMapper.AsSolidStart
+        assertEquals(at(11, 35), parsed.s.timestamp)
+        assertEquals("ss-1", parsed.s.uid)
+        assertEquals(12345L, parsed.s.updatedAt)
     }
 }

@@ -7,13 +7,14 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Feeding::class, Diaper::class, Sleep::class, MilkPrep::class, SolidMeal::class], version = 6, exportSchema = false)
+@Database(entities = [Feeding::class, Diaper::class, Sleep::class, MilkPrep::class, SolidMeal::class, SolidStart::class], version = 7, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun feedingDao(): FeedingDao
     abstract fun diaperDao(): DiaperDao
     abstract fun sleepDao(): SleepDao
     abstract fun prepDao(): PrepDao
     abstract fun solidDao(): SolidDao
+    abstract fun solidStartDao(): SolidStartDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
@@ -82,13 +83,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v6 -> v7: synced solid food eating start timestamps. */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS solid_starts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "timestamp INTEGER NOT NULL, uid TEXT NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "dirty INTEGER NOT NULL, deleted INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_solid_starts_uid ON solid_starts (uid)")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "baby_tracker.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
             }
     }
 }
