@@ -79,7 +79,7 @@ jobs:
           {
             "versionCode": $VERSION_CODE,
             "versionName": "$VERSION_NAME",
-            "apk": "https://github.com/ftiglobalgit/baby-milk-tracker/releases/latest/download/BoSip.apk",
+            "apk": "https://github.com/${{ github.repository }}/releases/download/v$VERSION_NAME/BoSip.apk",
             "notes": "Bản cập nhật BoSip $VERSION_NAME."
           }
           EOF
@@ -168,7 +168,7 @@ jobs:
           {
             "versionCode": $VERSION_CODE,
             "versionName": "$VERSION_NAME",
-            "apk": "https://github.com/ftiglobalgit/baby-milk-tracker/releases/latest/download/BoSip.apk",
+            "apk": "https://github.com/${{ github.repository }}/releases/download/v$VERSION_NAME/BoSip.apk",
             "notes": "Bản cập nhật BoSip $VERSION_NAME."
           }
           EOF

@@ -1,6 +1,6 @@
 # BoSip
 
-### [⬇ Download the latest Android app (BoSip.apk)](https://github.com/ftiglobalgit/baby-milk-tracker/releases/latest/download/BoSip.apk)
+### [⬇ Download the latest Android app (BoSip.apk)](https://github.com/ftiglobal/bosip/releases/latest/download/BoSip.apk)
 
 This link always gives the newest version. Open the file on the phone and allow "Install unknown apps" when asked.
 
@@ -28,7 +28,7 @@ Kotlin, Jetpack Compose (Material 3), Room. minSdk 26 (Android 8.0), targetSdk 3
 
 ## Install the prebuilt APK
 
-Use the [download link](https://github.com/ftiglobalgit/baby-milk-tracker/releases/latest/download/BoSip.apk) above, or see all versions on the [Releases page](https://github.com/ftiglobalgit/baby-milk-tracker/releases). Open it on the phone and allow "Install unknown apps" when asked. The release page hosts the APK as a release asset; do not download it from the repository's raw file URL.
+Use the [download link](https://github.com/ftiglobal/bosip/releases/latest/download/BoSip.apk) above, or see all versions on the [Releases page](https://github.com/ftiglobal/bosip/releases). Open it on the phone and allow "Install unknown apps" when asked. The release page hosts the APK as a release asset; do not download it from the repository's raw file URL.
 
 ## Build it yourself
 

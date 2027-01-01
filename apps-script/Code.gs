@@ -45,7 +45,7 @@ function doGet(e) {
     .setTitle('BoSip')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  try { out.setFaviconUrl('https://raw.githubusercontent.com/ftiglobalgit/baby-milk-tracker/main/docs/bosip-icon.png'); } catch (e) {}
+  try { out.setFaviconUrl('https://raw.githubusercontent.com/ftiglobal/bosip/main/docs/bosip-icon.png'); } catch (e) {}
   return out;
 }
 
@@ -57,7 +57,7 @@ function doGet(e) {
  */
 var AUTO_UPDATE = true;
 var API_VERSION = 7; // solid food (ăn dặm) tab, suggestions and chart data
-var PAGE_URL = 'https://raw.githubusercontent.com/ftiglobalgit/baby-milk-tracker/main/apps-script/page.html';
+var PAGE_URL = 'https://raw.githubusercontent.com/ftiglobal/bosip/main/apps-script/page.html';
 
 var pageSrc_ = 'built-in';
 

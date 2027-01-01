@@ -75,7 +75,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
-private const val SETUP_URL = "https://github.com/ftiglobalgit/baby-milk-tracker/blob/main/docs/google-sheet-setup.md"
+private const val SETUP_URL = "https://github.com/ftiglobal/bosip/blob/main/docs/google-sheet-setup.md"
 
 @Composable
 fun SettingsScreen(vm: TrackerViewModel, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp) {

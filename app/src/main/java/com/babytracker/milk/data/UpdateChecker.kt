@@ -12,7 +12,7 @@ data class UpdateInfo(val versionCode: Long, val versionName: String, val apkUrl
 object UpdateChecker {
     // GitHub Contents API with raw media type avoids stale raw.githubusercontent.com CDN responses.
     const val VERSION_URL =
-        "https://api.github.com/repos/ftiglobalgit/baby-milk-tracker/contents/dist/version.json?ref=main"
+        "https://api.github.com/repos/ftiglobal/bosip/contents/dist/version.json?ref=main"
 
     fun parse(json: String): UpdateInfo {
         val o = JSONObject(json)
