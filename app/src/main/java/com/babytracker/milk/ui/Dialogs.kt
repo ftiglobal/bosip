@@ -237,7 +237,8 @@ private fun SolidFields(form: SolidForm, tips: (SolidBase, SolidItem) -> List<So
     val t = LocalStrings.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SolidBase.entries.forEach { b ->
-            FilterChip(selected = form.base == b, onClick = { form.base = b }, label = { Text(t.solidBase(b)) })
+            // Always keep "Cháo" and "Bột" button labels in Vietnamese regardless of app language.
+            FilterChip(selected = form.base == b, onClick = { form.base = b }, label = { Text(Vi.solidBase(b)) })
         }
     }
     NumberField(t.solidBaseMl(form.base), form.ml, Modifier.fillMaxWidth(), isError = form.ml.isNotEmpty() && !form.valid) { form.ml = it }

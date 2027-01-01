@@ -82,6 +82,8 @@ import com.babytracker.milk.data.startOfDay
 import com.babytracker.milk.data.toLocalDate
 import com.babytracker.milk.data.MilkPrep
 import androidx.compose.material.icons.filled.Blender
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.RiceBowl
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -121,6 +123,8 @@ fun DayScreen(
     val ongoing by vm.ongoingSleep.collectAsStateWithLifecycle()
     val lastSleep by vm.lastSleep.collectAsStateWithLifecycle()
     val prepStatus by vm.prepStatus.collectAsStateWithLifecycle()
+    val solidEatStartedAt by vm.solidEatStartedAt.collectAsStateWithLifecycle()
+    val solidEatMinutes by vm.solidEatMinutes.collectAsStateWithLifecycle()
     val customAmounts by vm.customAmounts.collectAsStateWithLifecycle()
     val tipSource by vm.tipSource.collectAsStateWithLifecycle()
     val buttonSpot by vm.addButtonSpot.collectAsStateWithLifecycle()
@@ -197,9 +201,57 @@ fun DayScreen(
                 } }
             }
             item {
+                var solidNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(solidEatStartedAt) {
+                    solidNow = System.currentTimeMillis()
+                    if (solidEatStartedAt != null) {
+                        while (true) { delay(30_000); solidNow = System.currentTimeMillis() }
+                    }
+                }
+                val eatStart = solidEatStartedAt
+                val eatDurationMs = solidEatMinutes * 60_000L
+                val eatExpiresAt = eatStart?.let { it + eatDurationMs }
+                val showTimer = eatStart != null && eatExpiresAt != null && solidNow - eatExpiresAt < 2 * 60 * 60_000L
                 TileCard(Icons.Filled.RiceBowl, ChaoColor, t.solid, trailing = {
                     TextButton(onClick = { editSolid = SolidMeal(timestamp = defaultTimestamp()) }) { Text(t.addSolid) }
-                }) { SolidTotals(day.solids, day.date) }
+                }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { SolidTotals(day.solids, day.date) }
+                        if (isToday) ActionButton(Icons.Filled.Restaurant, t.startEating, ChaoColor, vm::startSolidEating)
+                    }
+                    if (showTimer && eatExpiresAt != null) {
+                        val ok = solidNow < eatExpiresAt
+                        val left by animateFloatAsState(
+                            ((eatExpiresAt - solidNow).toFloat() / eatDurationMs.coerceAtLeast(1L)).coerceIn(0f, 1f),
+                            tween(400),
+                            label = "solidEat",
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (ok) t.eatingUntil(formatTime(eatExpiresAt), durationText(((eatExpiresAt - solidNow) / 60_000).toInt() + 1))
+                                else t.eatingEndedAt(formatTime(eatExpiresAt)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (ok) ChaoColor else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = vm::clearSolidEating, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Filled.Close, t.clearTimer, modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = { left },
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).clip(CircleShape),
+                            color = if (left > 0f) ChaoColor else MaterialTheme.colorScheme.error,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            drawStopIndicator = {},
+                            gapSize = 0.dp,
+                        )
+                    }
+                }
             }
             item {
                 // Prepared bottle: when it was made and until when it can be used.

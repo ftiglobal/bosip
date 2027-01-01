@@ -1,0 +1,103 @@
+package com.babytracker.milk
+
+import com.babytracker.milk.data.MilkPrep
+import com.babytracker.milk.data.ReminderKind
+import com.babytracker.milk.data.ReminderPlan
+import com.babytracker.milk.data.Sleep
+import com.babytracker.milk.data.SolidBase
+import com.babytracker.milk.ui.Vi
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+class ReminderPlanTest {
+    private val zone = ZoneId.of("Asia/Ho_Chi_Minh")
+    private fun at(h: Int, m: Int = 0) = LocalDateTime.of(2026, 12, 12, h, m).atZone(zone).toInstant().toEpochMilli()
+
+    @Test fun milkUntouchedSchedulesBeforeAndAtExpiry() {
+        val prep = MilkPrep(timestamp = at(10, 0))
+        val items = ReminderPlan.milkReminders(prep, now = at(10, 0))
+        assertEquals(2, items.size)
+        assertEquals(ReminderKind.MILK_SOON, items[0].kind)
+        assertEquals(at(11, 55), items[0].triggerAt)
+        assertEquals(at(12, 0), items[0].targetAt)
+        assertEquals(ReminderKind.MILK_EXPIRED, items[1].kind)
+        assertEquals(at(12, 0), items[1].triggerAt)
+    }
+
+    @Test fun milkTouchedSchedulesOneHourExpiry() {
+        val prep = MilkPrep(timestamp = at(10, 0), touchedAt = at(10, 15))
+        val items = ReminderPlan.milkReminders(prep, now = at(10, 15))
+        assertEquals(2, items.size)
+        assertEquals(ReminderKind.MILK_SOON, items[0].kind)
+        assertEquals(at(10, 55), items[0].triggerAt)
+        assertEquals(ReminderKind.MILK_EXPIRED, items[1].kind)
+        assertEquals(at(11, 0), items[1].triggerAt)
+    }
+
+    @Test fun milkWithinFiveMinutesOnlySchedulesExactExpiry() {
+        val prep = MilkPrep(timestamp = at(10, 0))
+        val items = ReminderPlan.milkReminders(prep, now = at(11, 56))
+        assertEquals(1, items.size)
+        assertEquals(ReminderKind.MILK_EXPIRED, items[0].kind)
+        assertEquals(at(12, 0), items[0].triggerAt)
+    }
+
+    @Test fun milkExpiredOrNullSchedulesNothing() {
+        assertTrue(ReminderPlan.milkReminders(null, now = at(10, 0)).isEmpty())
+        val prep = MilkPrep(timestamp = at(10, 0))
+        assertTrue(ReminderPlan.milkReminders(prep, now = at(12, 0)).isEmpty())
+    }
+
+    @Test fun solidDefaultTwentyMinutesSchedulesFifteenAndTwenty() {
+        val items = ReminderPlan.solidReminders(at(11, 0), ReminderPlan.DEFAULT_SOLID_EAT_MINUTES, now = at(11, 0))
+        assertEquals(2, items.size)
+        assertEquals(ReminderKind.SOLID_SOON, items[0].kind)
+        assertEquals(at(11, 15), items[0].triggerAt)
+        assertEquals(at(11, 20), items[0].targetAt)
+        assertEquals(ReminderKind.SOLID_EXPIRED, items[1].kind)
+        assertEquals(at(11, 20), items[1].triggerAt)
+    }
+
+    @Test fun solidFiveMinutesSkipsFiveMinutePreWarning() {
+        val items = ReminderPlan.solidReminders(at(11, 0), durationMinutes = 5, now = at(11, 0))
+        assertEquals(1, items.size)
+        assertEquals(ReminderKind.SOLID_EXPIRED, items[0].kind)
+        assertEquals(at(11, 5), items[0].triggerAt)
+    }
+
+    @Test fun solidNullOrExpiredSchedulesNothing() {
+        assertTrue(ReminderPlan.solidReminders(null, 20, now = at(11, 0)).isEmpty())
+        assertTrue(ReminderPlan.solidReminders(at(11, 0), 20, now = at(11, 20)).isEmpty())
+    }
+
+    @Test fun awakeSchedulesBeforeAndAtTwoHoursByDefault() {
+        val sleep = Sleep(start = at(8, 0), end = at(9, 30))
+        val items = ReminderPlan.awakeReminders(sleep, ReminderPlan.DEFAULT_AWAKE_MINUTES, now = at(9, 30))
+        assertEquals(2, items.size)
+        assertEquals(ReminderKind.AWAKE_SOON, items[0].kind)
+        assertEquals(at(11, 25), items[0].triggerAt)
+        assertEquals(at(11, 30), items[0].targetAt)
+        assertEquals(120, items[0].durationMinutes)
+        assertEquals(ReminderKind.AWAKE_DUE, items[1].kind)
+        assertEquals(at(11, 30), items[1].triggerAt)
+    }
+
+    @Test fun awakeCustomDurationAndAsleepBehavior() {
+        val asleep = Sleep(start = at(10, 0), end = null)
+        assertTrue(ReminderPlan.awakeReminders(asleep, 120, now = at(10, 5)).isEmpty())
+
+        val woke = Sleep(start = at(8, 0), end = at(9, 0))
+        val items = ReminderPlan.awakeReminders(woke, awakeMinutes = 90, now = at(9, 0))
+        assertEquals(2, items.size)
+        assertEquals(at(10, 25), items[0].triggerAt)
+        assertEquals(at(10, 30), items[1].triggerAt)
+    }
+
+    @Test fun vietnameseSolidBaseLabelsStayChaoAndBot() {
+        assertEquals("Cháo", Vi.solidBase(SolidBase.CHAO))
+        assertEquals("Bột", Vi.solidBase(SolidBase.BOT))
+    }
+}

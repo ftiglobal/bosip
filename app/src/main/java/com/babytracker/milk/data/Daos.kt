@@ -67,6 +67,9 @@ interface SleepDao {
     @Query("SELECT * FROM sleeps WHERE deleted = 0 ORDER BY start DESC LIMIT 1")
     fun latest(): Flow<Sleep?>
 
+    @Query("SELECT * FROM sleeps WHERE deleted = 0 ORDER BY start DESC LIMIT 1")
+    suspend fun latestOnce(): Sleep?
+
     @Query("SELECT * FROM sleeps")
     suspend fun all(): List<Sleep>
 
@@ -93,6 +96,9 @@ interface PrepDao {
 
     @Query("SELECT * FROM preps WHERE deleted = 0 ORDER BY timestamp DESC LIMIT 1")
     fun latest(): Flow<MilkPrep?>
+
+    @Query("SELECT * FROM preps WHERE deleted = 0 ORDER BY timestamp DESC LIMIT 1")
+    suspend fun latestOnce(): MilkPrep?
 
     @Query("SELECT * FROM preps")
     suspend fun all(): List<MilkPrep>

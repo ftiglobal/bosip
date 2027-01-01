@@ -12,6 +12,8 @@ import com.babytracker.milk.data.Feeding
 import com.babytracker.milk.data.KeepParser
 import com.babytracker.milk.data.MilkPrep
 import com.babytracker.milk.data.MilkRules
+import com.babytracker.milk.data.ReminderScheduler
+import com.babytracker.milk.data.ReminderSettings
 import com.babytracker.milk.data.SheetSync
 import com.babytracker.milk.data.SolidBase
 import com.babytracker.milk.data.SolidChart
@@ -78,6 +80,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     private val solidDao = db.solidDao()
     private val zone: ZoneId get() = ZoneId.systemDefault()
     val settings = SyncSettings(app)
+    private val reminderSettings = ReminderSettings(app)
     private val sheetSync = SheetSync(db, settings)
     private var chartLoadGeneration = 0
 
@@ -104,7 +107,11 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         prefs.getString("lang", null)?.let { runCatching { Lang.valueOf(it) }.getOrNull() }
             ?: if (java.util.Locale.getDefault().language == "vi") Lang.VI else Lang.EN
     )
-    fun setLang(l: Lang) { lang.value = l; prefs.edit().putString("lang", l.name).apply() }
+    fun setLang(l: Lang) {
+        lang.value = l
+        prefs.edit().putString("lang", l.name).apply()
+        ReminderScheduler.ensureChannel(getApplication())
+    }
 
     /** Null until the user picks one: the app then follows the phone's own light or dark setting. */
     val theme = MutableStateFlow(
@@ -128,6 +135,45 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun pinAddButton(spot: ButtonSpot) {
         addButtonSpot.value = spot
         prefs.edit().putString("add_button_spot", spot.encode()).apply()
+    }
+
+    /** Solid food eating timer duration (minutes) and active start timestamp, kept on this phone. */
+    val solidEatMinutes = MutableStateFlow(reminderSettings.solidEatMinutes)
+    val solidEatStartedAt = MutableStateFlow(reminderSettings.solidEatStartedAt)
+    /** Awake duration reminder threshold (minutes), kept on this phone. */
+    val awakeAlertMinutes = MutableStateFlow(reminderSettings.awakeAlertMinutes)
+
+    fun setSolidEatMinutes(minutes: Int) {
+        reminderSettings.solidEatMinutes = minutes
+        solidEatMinutes.value = reminderSettings.solidEatMinutes
+        ReminderScheduler.syncSolid(getApplication(), solidEatStartedAt.value, solidEatMinutes.value)
+    }
+
+    fun setAwakeAlertMinutes(minutes: Int) {
+        reminderSettings.awakeAlertMinutes = minutes
+        awakeAlertMinutes.value = reminderSettings.awakeAlertMinutes
+        viewModelScope.launch { rescheduleAwakeReminders() }
+    }
+
+    fun startSolidEating() {
+        val now = System.currentTimeMillis()
+        reminderSettings.solidEatStartedAt = now
+        solidEatStartedAt.value = now
+        ReminderScheduler.syncSolid(getApplication(), now, solidEatMinutes.value, now)
+    }
+
+    fun clearSolidEating() {
+        reminderSettings.solidEatStartedAt = null
+        solidEatStartedAt.value = null
+        ReminderScheduler.syncSolid(getApplication(), null, solidEatMinutes.value)
+    }
+
+    private suspend fun rescheduleMilkReminders() {
+        ReminderScheduler.syncMilk(getApplication(), prepDao.latestOnce())
+    }
+
+    private suspend fun rescheduleAwakeReminders() {
+        ReminderScheduler.syncAwake(getApplication(), sleepDao.latestOnce(), awakeAlertMinutes.value)
     }
 
     /** Latest prepared bottle and when it must be thrown away. */
@@ -227,6 +273,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun saveSolid(meal: SolidMeal) = viewModelScope.launch {
         solidDao.upsert(meal.copy(timestamp = meal.timestamp.toMinute(), updatedAt = System.currentTimeMillis(), dirty = true))
+        if (meal.id == 0L && solidEatStartedAt.value != null) clearSolidEating()
         syncSoon(dateOf(meal.timestamp))
     }
     fun deleteSolid(meal: SolidMeal) = viewModelScope.launch {
@@ -248,20 +295,24 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     fun saveSleep(sleep: Sleep) = viewModelScope.launch {
         sleepDao.upsert(sleep.copy(start = sleep.start.toMinute(), end = sleep.end?.toMinute(),
             updatedAt = System.currentTimeMillis(), dirty = true))
+        rescheduleAwakeReminders()
         syncSoon(dateOf(sleep.start))
     }
     fun deleteSleep(sleep: Sleep) = viewModelScope.launch {
         if (settings.configured) sleepDao.update(sleep.copy(deleted = true, dirty = true, updatedAt = System.currentTimeMillis()))
         else sleepDao.hardDelete(sleep.id)
+        rescheduleAwakeReminders()
         syncSoon(dateOf(sleep.start))
     }
     fun savePrep(prep: MilkPrep) = viewModelScope.launch {
         prepDao.upsert(prep.copy(timestamp = prep.timestamp.toMinute(), updatedAt = System.currentTimeMillis(), dirty = true))
+        rescheduleMilkReminders()
         syncSoon(dateOf(prep.timestamp))
     }
     fun deletePrep(prep: MilkPrep) = viewModelScope.launch {
         if (settings.configured) prepDao.update(prep.copy(deleted = true, dirty = true, updatedAt = System.currentTimeMillis()))
         else prepDao.hardDelete(prep.id)
+        rescheduleMilkReminders()
         syncSoon(dateOf(prep.timestamp))
     }
     fun preparedNow() = savePrep(MilkPrep(timestamp = System.currentTimeMillis()))
@@ -306,7 +357,10 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
             sheetTips.value = settings.solidTips
             sync.value = SyncState(settings.configured, running = false, lastSync = settings.lastSync, error = lastError)
         }
-        if (lastError == null) loadChartHistory(chartDays.value)
+        if (lastError == null) {
+            loadChartHistory(chartDays.value)
+            ReminderScheduler.syncAllFromDb(getApplication())
+        }
         firstSyncDone.value = true
     }
 
@@ -353,6 +407,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     // Kept last: launch runs at once on the main thread, so all fields above must be initialised.
     init {
         viewModelScope.launch {
+            ReminderScheduler.syncAllFromDb(getApplication())
             withTimeoutOrNull(3_000) {
                 if (settings.configured) {
                     syncNow(LocalDate.now())
