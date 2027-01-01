@@ -168,7 +168,7 @@ object ReminderScheduler {
         val settings = ReminderSettings(context)
         val now = System.currentTimeMillis()
         syncMilk(context, db.prepDao().latestOnce(), now)
-        syncSolid(context, settings.solidEatStartedAt, settings.solidEatMinutes, now)
+        syncSolid(context, db.solidStartDao().latestOnce()?.timestamp, settings.solidEatMinutes, now)
         syncAwake(context, db.sleepDao().latestOnce(), settings.awakeAlertMinutes, now)
     }
 

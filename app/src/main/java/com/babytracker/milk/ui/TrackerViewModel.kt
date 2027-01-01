@@ -20,6 +20,7 @@ import com.babytracker.milk.data.SolidChart
 import com.babytracker.milk.data.SolidFood
 import com.babytracker.milk.data.SolidItem
 import com.babytracker.milk.data.SolidMeal
+import com.babytracker.milk.data.SolidStart
 import com.babytracker.milk.data.SolidTip
 import com.babytracker.milk.data.Sleep
 import com.babytracker.milk.data.SyncSettings
@@ -78,6 +79,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     private val sleepDao = db.sleepDao()
     private val prepDao = db.prepDao()
     private val solidDao = db.solidDao()
+    private val solidStartDao = db.solidStartDao()
     private val zone: ZoneId get() = ZoneId.systemDefault()
     val settings = SyncSettings(app)
     private val reminderSettings = ReminderSettings(app)
@@ -137,16 +139,19 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("add_button_spot", spot.encode()).apply()
     }
 
-    /** Solid food eating timer duration (minutes) and active start timestamp, kept on this phone. */
+    /** Solid food eating timer duration (minutes) kept on this phone; start time is synced via Room + Sheet. */
     val solidEatMinutes = MutableStateFlow(reminderSettings.solidEatMinutes)
-    val solidEatStartedAt = MutableStateFlow(reminderSettings.solidEatStartedAt)
+    val latestSolidStart: StateFlow<SolidStart?> = solidStartDao.latest()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val solidEatStartedAt: StateFlow<Long?> = latestSolidStart.map { it?.timestamp }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     /** Awake duration reminder threshold (minutes), kept on this phone. */
     val awakeAlertMinutes = MutableStateFlow(reminderSettings.awakeAlertMinutes)
 
     fun setSolidEatMinutes(minutes: Int) {
         reminderSettings.solidEatMinutes = minutes
         solidEatMinutes.value = reminderSettings.solidEatMinutes
-        ReminderScheduler.syncSolid(getApplication(), solidEatStartedAt.value, solidEatMinutes.value)
+        viewModelScope.launch { rescheduleSolidReminders() }
     }
 
     fun setAwakeAlertMinutes(minutes: Int) {
@@ -155,17 +160,23 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { rescheduleAwakeReminders() }
     }
 
-    fun startSolidEating() {
-        val now = System.currentTimeMillis()
-        reminderSettings.solidEatStartedAt = now
-        solidEatStartedAt.value = now
-        ReminderScheduler.syncSolid(getApplication(), now, solidEatMinutes.value, now)
+    fun startSolidEating() = viewModelScope.launch {
+        val ts = System.currentTimeMillis().toMinute()
+        solidStartDao.upsert(SolidStart(timestamp = ts, updatedAt = System.currentTimeMillis(), dirty = true))
+        rescheduleSolidReminders()
+        syncSoon(dateOf(ts))
     }
 
-    fun clearSolidEating() {
-        reminderSettings.solidEatStartedAt = null
-        solidEatStartedAt.value = null
-        ReminderScheduler.syncSolid(getApplication(), null, solidEatMinutes.value)
+    fun clearSolidEating() = viewModelScope.launch {
+        val current = solidStartDao.latestOnce() ?: return@launch
+        if (settings.configured) solidStartDao.update(current.copy(deleted = true, dirty = true, updatedAt = System.currentTimeMillis()))
+        else solidStartDao.hardDelete(current.id)
+        rescheduleSolidReminders()
+        syncSoon(dateOf(current.timestamp))
+    }
+
+    private suspend fun rescheduleSolidReminders() {
+        ReminderScheduler.syncSolid(getApplication(), solidStartDao.latestOnce()?.timestamp, solidEatMinutes.value)
     }
 
     private suspend fun rescheduleMilkReminders() {
