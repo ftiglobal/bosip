@@ -156,7 +156,7 @@ object En : Strings {
     override fun eatingUntil(t: String, left: String) = "Eating until $t ($left left)"
     override fun eatingEndedAt(t: String) = "Eating time ended at $t."
     override val clearTimer = "Stop timer"
-    override fun solidBase(b: SolidBase) = when (b) { SolidBase.CHAO -> "Porridge"; SolidBase.BOT -> "Cereal" }
+    override fun solidBase(b: SolidBase) = when (b) { SolidBase.CHAO -> "Cháo"; SolidBase.BOT -> "Bột" }
     override fun solidBaseMl(b: SolidBase) = "${solidBase(b)} (ml)"
     override fun solidFat(f: SolidFat) = when (f) { SolidFat.OIL -> "Oil"; SolidFat.LARD -> "Fat" }
     override val veg = "Vegetables"; override val meat = "Meat"; override val vegGrams = "Veg (g)"; override val meatGrams = "Meat (g)"
