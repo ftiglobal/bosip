@@ -98,9 +98,11 @@ class ReminderPlanTest {
         assertEquals(at(10, 30), items[1].triggerAt)
     }
 
-    @Test fun vietnameseSolidBaseLabelsStayChaoAndBot() {
+    @Test fun solidBaseLabelsStayChaoAndBotInAllLanguages() {
         assertEquals("Cháo", Vi.solidBase(SolidBase.CHAO))
         assertEquals("Bột", Vi.solidBase(SolidBase.BOT))
+        assertEquals("Cháo", com.babytracker.milk.ui.En.solidBase(SolidBase.CHAO))
+        assertEquals("Bột", com.babytracker.milk.ui.En.solidBase(SolidBase.BOT))
     }
 
     @Test fun solidStartRoundTripsThroughSheetMapper() {
