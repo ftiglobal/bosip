@@ -18,6 +18,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.babytracker.milk.data.BackgroundSyncWorker
 import com.babytracker.milk.data.ReminderScheduler
+import com.babytracker.milk.data.SyncPollScheduler
 import com.babytracker.milk.ui.App
 import com.babytracker.milk.ui.TrackerViewModel
 import java.util.concurrent.TimeUnit
@@ -31,6 +32,7 @@ class TrackerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         ReminderScheduler.ensureChannel(this)
+        SyncPollScheduler.ensureRunning(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {

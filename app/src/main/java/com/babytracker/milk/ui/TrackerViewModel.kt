@@ -15,6 +15,7 @@ import com.babytracker.milk.data.MilkRules
 import com.babytracker.milk.data.ReminderScheduler
 import com.babytracker.milk.data.ReminderSettings
 import com.babytracker.milk.data.SheetSync
+import com.babytracker.milk.data.SyncPollScheduler
 import com.babytracker.milk.data.SolidBase
 import com.babytracker.milk.data.SolidChart
 import com.babytracker.milk.data.SolidFood
@@ -346,7 +347,11 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         syncJob = viewModelScope.launch { delay(1_500); runPendingSyncs() }
     }
 
-    fun syncNow() = syncNow(selectedDate.value)
+    fun syncNow() {
+        val today = LocalDate.now()
+        if (selectedDate.value != today) pendingSyncDates += today
+        syncNow(selectedDate.value)
+    }
 
     fun syncNow(date: LocalDate) {
         if (!settings.configured) return
@@ -380,6 +385,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         settings.rev = ""
         settings.key = key
         sync.value = sync.value.copy(configured = settings.configured, error = null)
+        SyncPollScheduler.ensureRunning(getApplication())
         syncNow()
     }
 
@@ -387,6 +393,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         settings.url = ""
         settings.rev = ""
         settings.key = ""
+        SyncPollScheduler.stop(getApplication())
         sync.value = SyncState(false, lastSync = settings.lastSync)
     }
 

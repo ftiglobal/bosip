@@ -115,4 +115,26 @@ class ReminderPlanTest {
         assertEquals("ss-1", parsed.s.uid)
         assertEquals(12345L, parsed.s.updatedAt)
     }
+
+    @Test fun milkCatchUpFiresWithinWindowAndDeduplicates() {
+        val prep = MilkPrep(timestamp = at(10, 0)) // expires at 12:00, soon at 11:55
+        val none: (ReminderKind) -> Long = { -1L }
+
+        // Synced at 11:57 (inside last 5 min): fires MILK_SOON immediately, not MILK_EXPIRED
+        val soon = ReminderPlan.milkCatchUp(prep, now = at(11, 57), lastNotified = none)
+        assertEquals(1, soon.size)
+        assertEquals(ReminderKind.MILK_SOON, soon[0].kind)
+        assertEquals(at(12, 0), soon[0].targetAt)
+
+        // Already notified MILK_SOON for 12:00 -> does not fire again
+        assertTrue(ReminderPlan.milkCatchUp(prep, now = at(11, 58)) { if (it == ReminderKind.MILK_SOON) at(12, 0) else -1L }.isEmpty())
+
+        // Synced at 12:03 (within 10 min grace after expiry): fires MILK_EXPIRED only
+        val expired = ReminderPlan.milkCatchUp(prep, now = at(12, 3), lastNotified = none)
+        assertEquals(1, expired.size)
+        assertEquals(ReminderKind.MILK_EXPIRED, expired[0].kind)
+
+        // Synced at 12:15 (beyond 10 min grace): does not spam old expiry
+        assertTrue(ReminderPlan.milkCatchUp(prep, now = at(12, 15), lastNotified = none).isEmpty())
+    }
 }
