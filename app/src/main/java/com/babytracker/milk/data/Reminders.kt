@@ -9,10 +9,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -327,7 +329,8 @@ object ReminderScheduler {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_horse)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(notificationLargeIcon(context))
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -342,6 +345,17 @@ object ReminderScheduler {
         } catch (_: SecurityException) {
             // Permission revoked concurrently.
         }
+    }
+
+    fun notificationLargeIconRes(style: IconStyle): Int = when (style) {
+        IconStyle.OUTLINE -> R.drawable.ic_launcher_outline_80
+        IconStyle.DEFAULT -> R.drawable.ic_launcher_badge
+    }
+
+    private fun notificationLargeIcon(context: Context): Bitmap? {
+        val style = runCatching { AppIconSwitcher(context).current().style }.getOrDefault(IconStyle.DEFAULT)
+        val resId = notificationLargeIconRes(style)
+        return ContextCompat.getDrawable(context, resId)?.toBitmap(192, 192, Bitmap.Config.ARGB_8888)
     }
 
     fun readLang(context: Context): Lang {
